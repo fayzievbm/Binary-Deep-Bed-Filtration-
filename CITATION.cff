@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+message: Please cite this version of the research software and numerical results. Cite the original studies separately
+  when using their observations.
+type: software
+title: Binary Deep-Bed Filtration with Multistage Deposition Kinetics under Constant Pressure Drop or Constant Darcy
+  Flux — Research Software and Numerical Results
+version: 1.1.0
+authors:
+- given-names: Jamol
+  family-names: Makhmudov
+  affiliation: Samarkand State University named after Sharof Rashidov
+- given-names: Ulugbek
+  family-names: Giyasov
+  affiliation: Silk Road International University of Tourism and Cultural Heritage
+- given-names: Khasan
+  family-names: Gafforov
+  affiliation: Kattakurgan State Pedagogical Institute
+- given-names: Farrukh
+  family-names: Khalkhuzhaev
+  affiliation: Samarkand State Medical University
+- given-names: Shokhrukh
+  family-names: Umarzoda
+  affiliation: Termez University of Economics and Service
+- given-names: Umidjon
+  family-names: Kurbonov
+  affiliation: University of Economics and Pedagogy
+- given-names: Khamid
+  family-names: Mirzayev
+  affiliation: Kattakurgan State Pedagogical Institute
+- given-names: Islom
+  family-names: Mengliyev
+  affiliation: Termez State University
+- given-names: Odil
+  family-names: Khaydarov
+  affiliation: Samarkand State University named after Sharof Rashidov
+- given-names: Tulkin
+  family-names: Begmatov
+  affiliation: Samarkand State University named after Sharof Rashidov
+- given-names: Bekzodjon
+  family-names: Fayziev
+  affiliation: Samarkand State University named after Sharof Rashidov
+repository-code: https://github.com/fayzievbm/Binary-Deep-Bed-Filtration-
+license: MIT
+abstract: Python and C++ implementations of a binary suspension filtration model under constant pressure drop or
+  constant Darcy flux. This version includes 216 full-duration refinement runs, time histories, final fields, threshold
+  analyses, uncertainty estimates, sensitivity checks and figure scripts. The comparisons use published single-component
+  observations from Gitis et al. and Alem et al. The MIT License applies to the original software and its documentation.
+  Third-party materials retain their existing rights.
+keywords:
+- deep-bed filtration
+- porous media
+- multistage deposition
+- Darcy flux
+- numerical convergence
+- parameter uncertainty

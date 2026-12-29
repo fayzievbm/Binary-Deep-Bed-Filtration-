@@ -1,0 +1,10 @@
+{
+  "max_stable_effect_of_archived_tiny_beta": 8.854243727096645e-11,
+  "max_stable_effect_of_refit_tiny_beta": 9.958686653099846e-12,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "kernel_sha256": "b12fc5ee818310c68198e6ef82ba5aae86010cfc89bced731b39767b2b880c99",
+  "digits_sha256": "4defe03d9970e23bdc510efac16e7613c8389726cf542989c0ecea07c6a4acc8"
+}

@@ -1,0 +1,17 @@
+case,grid,archive,max_trajectory,max_fields,max_counter
+baseline_pressure_linear,320,numerics/linear,2.220446049250313e-14,1.734723475976807e-16,0
+baseline_pressure_multistage,320,numerics/multistage,2.4868995751603507e-14,0.0,0
+baseline_flux_linear,320,numerics/linear_fixed_rate,3.588240815588506e-13,6.245004513516506e-16,0
+baseline_flux_multistage,320,numerics/multistage_fixed_rate,1.5987211554602254e-13,0.0,0
+control_pressure_linear,160,analysis/mode_controls/control_pressure_linear,1.7763568394002505e-14,6.938893903907228e-17,1.7763568394002505e-15
+control_pressure_capped_linear,160,analysis/mode_controls/control_pressure_capped_linear,1.7763568394002505e-14,0.0,8.881784197001252e-16
+control_pressure_charging_linear,160,analysis/mode_controls/control_pressure_charging_linear,1.509903313490213e-14,0.0,4.440892098500626e-16
+control_pressure_multistage,160,analysis/mode_controls/control_pressure_multistage,1.509903313490213e-14,0.0,4.440892098500626e-16
+control_flux_linear,160,analysis/mode_controls/control_rate_linear,1.7053025658242404e-13,3.95516952522712e-16,8.881784197001252e-16
+control_flux_capped_linear,160,analysis/mode_controls/control_rate_capped_linear,1.1368683772161603e-13,0.0,8.881784197001252e-16
+control_flux_charging_linear,160,analysis/mode_controls/control_rate_charging_linear,1.1368683772161603e-13,0.0,8.881784197001252e-16
+control_flux_multistage,160,analysis/mode_controls/control_rate_multistage,1.1013412404281553e-13,0.0,4.440892098500626e-16
+history_LL,160,analysis/history/history_LL_n160,1.0658141036401503e-14,8.673617379884035e-19,0
+history_HL,160,analysis/history/history_HL_n160,1.3322676295501878e-14,4.336808689942018e-18,0
+history_LH,160,analysis/history/history_LH_n160,9.769962616701378e-15,1.734723475976807e-18,0
+history_HH,160,analysis/history/history_HH_n160,1.5987211554602254e-14,1.0842021724855044e-19,0

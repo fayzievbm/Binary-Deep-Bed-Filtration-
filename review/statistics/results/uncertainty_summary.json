@@ -1,0 +1,38 @@
+{
+  "multistage_bootstrap": {
+    "draws": 199,
+    "successful_stops": 199,
+    "SSE": 0.00040519368578748646,
+    "sigma": 0.008217802684695043,
+    "gain_p95": 0.00041249725705633613,
+    "conditional_joint_SSE_limit": 0.0008176909428438226,
+    "beta_le_1e_8": null
+  },
+  "linear_bootstrap": {
+    "draws": 199,
+    "successful_stops": 199,
+    "SSE": 0.043438617964951784,
+    "sigma": 0.07877510299667001,
+    "gain_p95": 0.027154437793815833,
+    "conditional_joint_SSE_limit": 0.07059305575876762,
+    "beta_le_1e_8": 107
+  },
+  "multistage_digitization": {
+    "draws": 99,
+    "successful_stops": 99,
+    "SSE": 0.00040519368578748646,
+    "sigma": null,
+    "gain_p95": null,
+    "conditional_joint_SSE_limit": null,
+    "beta_le_1e_8": null
+  },
+  "linear_digitization": {
+    "draws": 99,
+    "successful_stops": 99,
+    "SSE": 0.043438617964951784,
+    "sigma": null,
+    "gain_p95": null,
+    "conditional_joint_SSE_limit": null,
+    "beta_le_1e_8": 99
+  }
+}

@@ -1,6 +1,37 @@
-# Binary Deep Bed Filtration with Multistage Deposition Kinetics
+# Binary Deep-Bed Filtration with Multistage Deposition Kinetics under Constant Pressure Drop or Constant Darcy Flux
 
-Research code, digitized published observations, numerical results, and figures for a two-component deep-bed filtration study under fixed pressure or fixed flow.
+**Research software and numerical results · Version 1.1.0**
+
+Start with the [revised analyses and reproduction guide](review/README.md). The [original study snapshot](https://github.com/fayzievbm/Binary-Deep-Bed-Filtration-/tree/33e47de667523cee54aeb9eb846834fb8dec4a12) remains available. All original solver files and numerical outputs are preserved. The directory `review/` contains the revised analyses, including the cancellation-safe linear Gitis update used in Table 9 and Figure 8.
+
+| Research question | Files |
+| --- | --- |
+| Do startup, threshold counts and feed histories converge at the full horizons? | [216 simulations, field data and observed orders](review/convergence/README.md) |
+| How sensitive are the Gitis results to individual points and model assumptions? | [Omitted responses, spatial predictions and refits](review/statistics/README.md) |
+| How stable are the parameter profiles and the Alem comparison? | [Mesh diagnostics, grid searches and prediction intervals](review/profiles/README.md) |
+| Which plots should be used with the revised results? | [Updated Figures 2–5, 7, 8, 10 and S4](review/figures/README.md), [Gitis intervals](review/Gitis_bands.pdf) and [Alem intervals](review/Alem_bands.pdf) |
+
+## Verify the distributed results
+
+From the repository root, run these checks on a fresh copy before regenerating any files.
+
+```sh
+python3 -B tools/verify_checksums.py
+python3 -B review/verify_revision.py
+python3 -B review/statistics/verify_statistics.py
+```
+
+The first check covers every tracked file except its own manifest. The second checks the revision manifest, plotting inputs, history counts and numerical consistency. The third rechecks the Gitis analysis against the stored fits and predictions. The scripts for fresh calculations and the postprocessing steps are listed in the [revision guide](review/README.md).
+
+## Citation and license
+
+The [citation file](CITATION.cff) credits the research software and results together in manuscript author order. See the manuscript contribution statement for individual roles.
+
+The [MIT License](LICENSE) covers the contributors’ original Python and C++ software, analysis and plotting scripts, and accompanying software documentation. This software license does not grant rights to third-party observations, source publications, figures or dependencies. Cite the original sources for digitized observations and respect their terms. Numerical tables, data files and rendered figures are supplied as research outputs outside the software license. No new license is asserted for them.
+
+## Baseline study
+
+The sections below describe the original model, input data and calculation sequence. Use the revised analyses above for the updated Gitis statistics and additional verification studies.
 
 The governing framework is the seven-saturation model of Makhmudov, Saidullaev, and Khuzhayorov (2017). **Only the net deposition kinetics are extended.** The original saturation balances, fixed deposit porosities, immobilized-liquid relations, concentration definitions, Darcy equation, permeability law, and suspension viscosity are retained. The studies examine operating-mode correspondence, stage-dependent retention, admissibility, equilibrium selection, parameter information, and limits of agreement with existing published observations.
 
