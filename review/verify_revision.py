@@ -26,6 +26,7 @@ for v in ('pressure','flux'):
  assert len(m)==16 and set(m)==set(l)
  for k in m:
   assert float(m[k]['good95'])<float(l[k]['good95'])
+  if v=='pressure':assert float(m[k]['good80'])>float(l[k]['good80'])
   assert (float(m[k]['good90'])>float(l[k]['good90']))==(v=='flux')
   assert all(float(m[k][x])>float(l[k][x]) for x in ('X80','X90','X95'))
 for r in rows('profiles/Alem_grid_regions.csv'):
@@ -35,4 +36,10 @@ for r in rows('profiles/Alem_grid_regions.csv'):
  assert len(rows('profiles/Alem_'+law+'_refits.csv'))==298
 assert len(rows('statistics/results/loo.csv'))==18
 assert len(rows('statistics/results/refit_draws.csv'))==596
+charge=json.loads((root/'charging/summary.json').read_text())
+assert charge['n']==320
+a=charge['t_003_deposits_by_chi1']
+assert 0<a['0.179363']<a['0.25']<a['0.5']<a['1.0']
+assert max(abs(x-y) for x,y in zip(charge['retained_final'],[.02,.004]))<1e-11
+assert len(rows('statistics/results/simplex_audit.csv'))==298
 print('Verified',len(manifest),'revision checksums, 40 + 24 plot inputs, 216 histories, threshold comparisons and refit counts.')

@@ -1,6 +1,10 @@
 # Binary Deep-Bed Filtration with Multistage Deposition Kinetics under Constant Pressure Drop or Constant Darcy Flux
 
-**Research software and numerical results · Version 1.1.0**
+**Research software and numerical results · Version 1.2.0**
+
+[Zenodo archive for version 1.2.0](https://doi.org/10.5281/zenodo.25794278)
+
+This supplement corrects the multistage Gitis estimates in the [earlier 1.1.0 archive](https://doi.org/10.5281/zenodo.25741185) ([GitHub commit fd529d78c957](https://github.com/fayzievbm/Binary-Deep-Bed-Filtration-/tree/fd529d78c957adfa30410b00d047473542ba95a8)). That DOI identifies only the earlier release. The corrected estimates, profiles and figures are under `review/`. The omitted-response diagnostic uses all nine time coordinates and fits eight ordinates. See the [multistart analysis](review/statistics/README.md) and [additional charging test](review/charging/README.md).
 
 Start with the [revised analyses and reproduction guide](review/README.md). The [original study snapshot](https://github.com/fayzievbm/Binary-Deep-Bed-Filtration-/tree/33e47de667523cee54aeb9eb846834fb8dec4a12) remains available. All original solver files and numerical outputs are preserved. The directory `review/` contains the revised analyses, including the cancellation-safe linear Gitis update used in Table 9 and Figure 8.
 
@@ -9,9 +13,11 @@ Start with the [revised analyses and reproduction guide](review/README.md). The 
 | Do startup, threshold counts and feed histories converge at the full horizons? | [216 simulations, field data and observed orders](review/convergence/README.md) |
 | How sensitive are the Gitis results to individual points and model assumptions? | [Omitted responses, spatial predictions and refits](review/statistics/README.md) |
 | How stable are the parameter profiles and the Alem comparison? | [Mesh diagnostics, grid searches and prediction intervals](review/profiles/README.md) |
-| Which plots should be used with the revised results? | [Updated Figures 2–5, 7, 8, 10 and S4](review/figures/README.md), [Gitis intervals](review/Gitis_bands.pdf) and [Alem intervals](review/Alem_bands.pdf) |
+| Which plots should be used with the revised results? | [Updated Figures 2–5, 7, 8, 10 and A4](review/figures/README.md), [Gitis intervals](review/Gitis_bands.pdf) and [Alem intervals](review/Alem_bands.pdf) |
 
 ## Verify the distributed results
+
+The versioned research archive contains the files listed in `SHA256SUMS.json` and the manifest itself. The repository retains a historical literature screening note outside the software and results archive.
 
 From the repository root, run these checks on a fresh copy before regenerating any files.
 
@@ -19,9 +25,10 @@ From the repository root, run these checks on a fresh copy before regenerating a
 python3 -B tools/verify_checksums.py
 python3 -B review/verify_revision.py
 python3 -B review/statistics/verify_statistics.py
+python3 -B review/profiles/verify_profiles.py
 ```
 
-The first check covers every tracked file except its own manifest. The second checks the revision manifest, plotting inputs, history counts and numerical consistency. The third rechecks the Gitis analysis against the stored fits and predictions. The scripts for fresh calculations and the postprocessing steps are listed in the [revision guide](review/README.md).
+The first check covers every distributed file except its own manifest. The second checks the revision manifest, plotting inputs, history counts and numerical consistency. The third rechecks the Gitis analysis against the stored fits and predictions. The scripts for fresh calculations and the postprocessing steps are listed in the [revision guide](review/README.md).
 
 ## Citation and license
 

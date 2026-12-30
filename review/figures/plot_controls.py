@@ -1,4 +1,4 @@
-"""Regenerate Figures 3, 4, 5 and S4 from the shipped records, without running a solver.
+"""Regenerate Figures 3, 4, 5 and A4 from the shipped records, without running a solver.
 Run python review/figures/plot_controls.py from the extracted research directory.
 Only Figure 4's threshold counts omit the ill-conditioned equality endpoint.
 """
@@ -153,7 +153,7 @@ def exceedance():
     axes[1].legend(fontsize=9,loc='upper left')
     fig.get_layout_engine().set(rect=(0,.075,1,.925))
     fig.text(.5,.013,'Positive values indicate greater exceedance over PV 1–14. Lines use 320 cells and bands span 80–320 cells.',ha='center',fontsize=9)
-    save(fig,'S4')
+    save(fig,'A4')
 if __name__=='__main__':
     mode()
     quality()

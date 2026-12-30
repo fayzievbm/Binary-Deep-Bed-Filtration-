@@ -2,10 +2,10 @@
   "multistage_bootstrap": {
     "draws": 199,
     "successful_stops": 199,
-    "SSE": 0.00040519368578748646,
-    "sigma": 0.008217802684695043,
-    "gain_p95": 0.00041249725705633613,
-    "conditional_joint_SSE_limit": 0.0008176909428438226,
+    "SSE": 0.0003693804549332058,
+    "sigma": 0.007846235349231777,
+    "gain_p95": 0.0009219466895356878,
+    "conditional_joint_SSE_limit": 0.0012913271444688935,
     "beta_le_1e_8": null
   },
   "linear_bootstrap": {
@@ -20,7 +20,7 @@
   "multistage_digitization": {
     "draws": 99,
     "successful_stops": 99,
-    "SSE": 0.00040519368578748646,
+    "SSE": 0.0003693804549332058,
     "sigma": null,
     "gain_p95": null,
     "conditional_joint_SSE_limit": null,

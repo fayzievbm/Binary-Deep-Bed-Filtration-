@@ -1,64 +1,93 @@
-# Conditional uncertainty for the Gitis single-species comparison
+# Gitis calibration and conditional uncertainty, version 1.2.0
 
-This module analyzes the nine shallow normalized responses digitized from Figure 6 of Gitis et al. (2010), DOI 10.1016/j.cej.2010.07.044. The eighteen deeper points are held out. All three depths describe a single experiment. No source image, calculated curve pixel, additional measurement or independent experimental replicate enters estimation.
+The multistage and linear laws are compared against nine normalized responses at 0.82 m digitized from Figure 6 of [Gitis et al. (2010)](https://doi.org/10.1016/j.cej.2010.07.044). The 18 observations at 1.02 and 1.62 m are spatial holdouts from the same run. Only the shallow series enters calibration. The comparison concerns the single-component limit and the stages active in this experiment.
 
-## Reproduce the study
+## Reproduce or verify the results
 
-Run the following from the repository root with the pinned Python dependencies and a C++17 compiler available as g++.
+Run from the research root containing `CITATION.cff`. Use the pinned Python packages and a C++17 compiler available as `g++`. To verify the distributed results without repeating the numerical searches, run
+
+```sh
+python review/statistics/verify_statistics.py
+```
+
+To recompute the revised multistage fits, uncertainty estimates and numerical checks, run the following in a fresh working copy. It replaces files in `review/statistics/results/` and finishes by calling the verifier.
+
+```sh
+python review/statistics/reproduce.py
+```
+
+The driver builds shared objects in temporary directories. `FIT_WORKERS` and `POLISH_WORKERS` set the worker counts for multistart fitting and draw refinement, with defaults of 6 and 4. The driver disables the development cache and clears the previous intermediate `unpolished_draws.csv` before refining the new draws. The same entry point runs when `gitis_uncertainty.py` is called without arguments in version 1.2.0. The earlier differential-evolution routines in that module are retained for reference. Use the driver for the full sequence.
+
+| Stage | What it does |
+| --- | --- |
+| `multistart.py cv` | Fits the base case, eight alternatives and nine omissions. Generates the Figure 8 curves and compares implementations. |
+| `fold_guard.py` | Adds three starts per omission, then invokes `finish_loo.py` for extra checks on omission 3 and the final fold summaries. |
+| `mesh_audit.py` | Replays both versions’ multistage estimates with the original scalar solver on 80, 160, 320 and 640 cells. |
+| `multistart.py boot` | Fits 199 synthetic and 99 reading-only multistage datasets and combines them with the archived linear controls. |
+| `polish_draws.py` | Checks every multistage draw by a second optimizer and rebuilds the uncertainty tables and bands. |
+| `verify_statistics.py` | Checks the stored errors, start counts, draw summaries, prediction quantiles and grid comparisons. |
+
+Intermediate outputs can change during the sequence. Use the final files after the driver completes. See `results/precision_check.json` for software versions and input digests. Search results near branch switches can vary with compiler and optimizer versions.
+
+## Provenance of the controls
+
+The four inputs `assumptions.csv`, `loo.csv`, `refit_draws.csv` and `draw_predictions.npz` in `review/v110_statistics_input/` come from `review/statistics/results/` of [version 1.1.0 on Zenodo](https://doi.org/10.5281/zenodo.25741185). The current driver reuses the linear parameter estimates, omission results and draw-level controls. It reevaluates predictions at the archived linear estimates. Earlier multistage estimates supply comparison values and some starting points.
+
+For the exact archived inputs, use the bundled files or restore those four files from the DOI record. To independently regenerate the controls, unpack version 1.1.0 into a separate writable directory. From **that version’s** research root run
 
 ```sh
 python review/statistics/gitis_uncertainty.py
 python review/statistics/verify_statistics.py
 ```
 
-The first program builds its shared objects in a temporary directory, uses at most three single-thread numerical workers, and writes into this module's results directory. Running it replaces the generated tables. Run from a fresh copy if preserving the distributed record. The optional arguments `cv`, `boot` and `check` run the calibration and omitted-point study, the refits with bands, and the solver comparisons with revised figure curves, respectively. Both later stages read the base estimates from the first stage. Hardware, compiler and optimizer versions can affect numerical searches near a switch. The second command verifies the saved outputs against individual predictions, omitted responses and draw-level statistics without repeating the optimization. The included precision record lists the software used. In repeated runs, compare diagnostics as well as the last digits of parameters.
+Compare the four regenerated files in the older `review/statistics/results/` with the bundled inputs. To test their effect, replace the four corresponding files under `review/v110_statistics_input/` in a separate scratch copy of version 1.2.0 and run `reproduce.py` from the current version as shown above. This also changes the old multistage estimates used as starts and benchmarks if the earlier optimizer finds different solutions. Preserve the original archive for checksum verification.
 
-## Numerical specialization
+The archived linear fit used direct coordinates (α, β), bounds [0.01, 100] and [0, 10], and starts (5, 0) and (5, 0.01) on 160 cells. Least squares used `diff_step = 0.001`, `ftol = gtol = 10⁻⁹`, `xtol = 10⁻⁸` and `max_nfev = 180`. Linear draws began at the full linear fit. A failed least-squares stop triggered a bounded Nelder–Mead check with `maxiter = 450`, `xatol = 10⁻⁶` and `fatol = 10⁻¹¹`.
 
-The reference is validation/validation_kernel.cpp. Its fixed-flux, zero-dynamic-rate limit has unit dimensionless Darcy flux. The pressure does not influence these rates. The accelerated code retains volume displacement, explicit upwind transport, equal and opposite deposition and suspended-mass exchange, adaptive step clipping at observations and CFL 0.8. The time conversion is 10(t + offset)/1.62 with t in hours and the original porosity 0.44 explicit. The sample vector contains all nine times even in omitted-response folds. Solver steps are truncated at targets, so deleting an output time could otherwise alter the computed trajectory. Interpolation between cell centers at the three depths follows the reference.
+## Model and observation schedule
 
-For multistage fits, detachment is fixed at zero. At frozen concentration the charging portion of the local dose is the smaller of the total unmultiplied dose and the nonnegative distance to the charging threshold divided by χ. Only that portion is multiplied by χ. The remainder uses the reversible-branch attachment rate with zero detachment. The solver stops for a trial reaching the aging threshold. Invalid trials receive a residual penalty, and invalid final parameters are rejected. The active branches therefore provide no evidence for aging or capacity arrest.
+`fixed_flux.cpp` specializes `validation/validation_kernel.cpp` to unit dimensionless Darcy flux with zero dynamic coefficients. It retains displacement of mobile volume, explicit upwind advection, paired inventory transfers, local source integration, CFL 0.8 and time-step clipping at observations. Clean-bed porosity is 0.44. Time is scaled as 10(t + offset)/1.62 for t in hours. The base assumptions are inlet fraction 10⁻⁶, deposit porosity 0.5, offset 0.1 h and response R = c/c₀. The full time vector is retained in each omission so that removing a response does not change step clipping.
 
-For the linear law, with h = Δt*/m₀ and post-transport concentration c, update the deposit using
+For multistage kinetics, β = 0, B₂/c₀ = 10⁴ and Bcap/c₀ = 2 × 10⁴. At frozen concentration, the part of the attachment dose subject to the multiplier χ is the smaller of the total dose and the remaining distance to B₁ divided by χ. The remainder attaches at the reversible-branch rate. The solver rejects trials reaching the aging threshold. This calculation cannot establish the aging or terminal-arrest mechanism. The shallow search updates the column through the cells needed to interpolate at 0.82 m. The selected least-squares solutions are checked against full-column predictions.
 
-    Bnew = B exp(−βh) + α c [−expm1(−βh)]/β   for β > 0,
-    Bnew = B + α c h                         for β = 0.
+For the linear law, h = Δt*/m₀ and c is the concentration after advection. The update avoids loss of precision near zero detachment.
 
-This is algebraically equivalent to the original exponential update. Forming αc/β and then subtracting a nearly equal quantity loses precision at extremely small positive β. The check stage builds the archived reference in isolation. See implementation_check.csv for differences at matched parameters and precision_check.json for the stable zero-detachment limit. Comparisons use 160 cells. The archived numbers remain in validation/gitis. The revised Figure 8 curve CSV retains the archived multistage plotting values and applies the stable linear fit to the same 300-point plotting schedule. Statistical scores always use the separate nine-time schedule.
+    Bnew = B exp(−βh) + α c [−expm1(−βh)]/β   for β > 0
+    Bnew = B + α c h                           for β = 0
 
-## Calibration and omitted-point study
+`implementation_check.csv` compares both implementations at matched parameters. `fixed_mesh.csv` evaluates the current estimates on all four grids. `independent_mesh_audit.csv` distinguishes changes in calibration from changes at the two deeper locations. For Figure 8 both curves in `figure8_curves.csv` are regenerated on the archived 300-time plotting schedule. Statistical scores use the nine observation times.
 
-The base scenario uses inlet volume fraction 10⁻⁶, deposit porosity 0.5, clock offset 0.1 h and observation mapping R = c/c₀. The multistage inactive threshold and capacity are 10,000 and 20,000 times the inlet fraction. The fitted vector is (α, χ, B₁/c₀) in natural-log coordinates, with physical bounds (0.1, 0.01, 0.01) to (100, 1, 1000). The linear vector (α, β) uses direct coordinates bounded by (0.01, 0) and (100, 10). All rates are dimensionless static coefficients.
+## Multistage fitting and influence checks
 
-For each nine-point fit and each eight-point fold, restart the multistage calibration on 80 cells at (8, 0.45, 15), (8, 0.45, 40), (12, 0.3, 60) and (6, 0.6, 10). Pass the best local solution into differential evolution as x0 with seed 20261125, popsize 8, maxiter 45, tolerance 10⁻⁷, one worker and no polishing. Refine the better local or global candidate at 80 and 160 cells. The linear model uses the better 160-cell local result from (5, 0) and (5, 0.01). Local least squares uses diff_step 0.001, ftol 10⁻⁹, xtol 10⁻⁸, gtol 10⁻⁹ and max_nfev 180. This follows the original initialization protocol, with each fold scored only on its eight training responses during the search. No full-data fitted pair or held-out response supplies a fold start. The conditional numerical comparisons do not certify a global optimum.
+All revised Gitis estimates use 160 cells and minimize the unweighted sum of squared errors (SSE) on the selected shallow responses. The search uses natural logarithms of (α, χ, B₁/c₀) with physical bounds [0.1, 100], [0.01, 1] and [0.01, 1000]. Denote a starting triple by T(a) = (a, 3.42/a, 3a + 18).
 
-The fold error is prediction minus the omitted response. RMSE and MAE give each point equal weight. Omitting a time point is an influence diagnostic for interpolation in one experiment. It does not provide independent-run validation or a test of model superiority. See loo.csv, cv_summary.json and omission_influence.csv.
+- The base search uses 23 starts comprising (19.06, 0.179, 75.07), the earlier estimate and 21 triples T(a) listed in `anchors()` in `multistart.py`. Each has a budget of 60 least-squares evaluations.
+- The first triple came from a check of the earlier calibration with Anthropic Claude. Starts 4, 5 and 6 were selected independently using T(a) and reached the same shallow-data SSE to the reported precision (0.000369380455). The solver outputs for each start are in `results/fit_search.csv`. Agreement among starts does not establish a global minimum.
+- Each alternative and omission uses 17 initial starts with a budget of 48 evaluations each. They include the new full-data fit, the earlier estimate for that alternative or fold, 11 triples T(a) and four additional fixed triples. `fit_search.csv` records the exact starting values, costs and continuation rows.
+- Each omission also uses T(19), T(20) and T(18), with a budget of 60 evaluations per start. See `extra_starts.csv`. Omission 3 receives five Nelder–Mead checks in log(α, αχ, B₁/c₀), starting from the two best initial search records and three fixed points in `finish_loo.py`. The checks use `maxiter = 500`, `xatol = 10⁻⁷` and `fatol = 10⁻¹⁴`. See `omission_3_simplex.csv`.
 
-## Conditional uncertainty model
+SciPy least squares uses its default two-point differences, `ftol = gtol = 10⁻¹⁰` and `xtol = 10⁻⁹`. If the best solution in a call has an unsuccessful stop, a continuation allows 160 additional evaluations with `ftol = gtol = 10⁻⁹` and `xtol = 10⁻⁸`. Initial calibration, scenario and omission starts are distributed separately. The three extra fold starts and each draw’s six starts are grouped within a call. Selection uses fitting SSE with small numerical tie tolerances. None of these searches certifies a global minimum.
 
-For each closure, set σ² = SSE/(9 − p) at its own nine-point fit, with p = 3 for staged kinetics and p = 2 for linear. This is an illustrative residual scale. It can include model discrepancy and numerical error, and may already include image uncertainty. Independent reading perturbations added below may therefore duplicate part of that variation. The analysis cannot determine experimental variance or within-run correlation.
+Each fold scores candidates on eight responses. One candidate starts at the nine-response estimate, so the omitted response can affect initialization. The extra checks also differ for omission 3. Interpret the results as within-run influence diagnostics. They cannot establish independent-run predictive accuracy. `fold_check.csv` compares the selected training SSE with the SSE at the full-data estimate restricted to the same eight points. Signed errors in `loo.csv` equal prediction minus observation. `cv_summary.json` and `omission_influence.csv` give equal-weight RMSE, MAE and individual shares of squared error.
 
-Generate 199 synthetic calibration vectors per closure from
+Eight alternatives vary one base assumption at a time. They use inlet fractions 10⁻⁷ or 10⁻⁵ with scaled inactive thresholds, offsets 0.08 or 0.15 h, deposit porosities 0.3 or 0.7, or power mappings R = (c/c₀)ʳ with r = 0.9 or 1.1. The deeper observations never select the inputs. `assumptions.csv` and `assumption_predictions.csv` give scores and predictions. `assumption_ranges.csv` includes the base case in each pointwise range. The scenarios have no assigned probabilities.
 
-    Y*i = f(ti + Ui, θhat) + Vi + σ Zi.
+## Conditional uncertainty and prediction
 
-Ui and Vi are independent centered uniforms with half-widths 0.03576 h and 0.001538 in normalized response. These half-widths come from the digitized symbols. Uniformity, independence and the additive standard normal Zi are explicit working assumptions. The positive offset keeps all perturbed model times after injection. Refits use the nominal nine times, initialized at the corresponding full-data solution on 160 cells. An optimizer that exhausts its evaluation budget is followed by bounded Nelder–Mead from its last iterate, with maxiter 450, xatol 10⁻⁶ and fatol 10⁻¹¹. Retain the better cost and never increase SSE over the starting fit. A successful numerical stopping flag is no guarantee of a global minimum. Each draw uses NumPy default_rng with SeedSequence [4765101, zero-based draw, mode], mode 0 for the parametric bootstrap and 1 for digitization alone. Pair random draws across the two closures.
+For either law, set σ² = SSE/(9 − p) at its own fitted parameters θ̂, with p = 3 for multistage and p = 2 for linear. For each of 199 synthetic calibration vectors generate
 
-Let S(θ) denote the unweighted nine-point SSE at nominal times in the specified search box. For each model define an approximate joint 95% confidence region by the inequality
+    Y*i = f(ti + Ui, θ̂) + Vi + σ Zi.
 
-    S(θ) ≤ S(θhat) + q0.95 [ S*(θhat) − S*(θhat*) ].
+The independent centered uniforms U and V have half-widths 0.03576 h and 0.001538 response units. Z is independent standard normal noise. Refits use nominal times. Separately, 99 reading-only trials perturb the observed time–response pairs by U and V and refit at the perturbed times. Predictions use nominal times. NumPy `default_rng` uses `SeedSequence([4765101, i, mode])` with zero-based draw i, mode 0 for the synthetic series and 1 for reading errors only. Both closures use paired random variates.
 
-S* uses synthetic responses and the same nominal time grid. This plug-in bootstrap uses the empirical 95th percentile of the gain from refitting. The region is specified as a level set, so no convexity or invertible Hessian is assumed. The tabulated marginal percentiles of refits are separate from projections of this joint region. Finite sample size, local search, inactive or boundary parameters and threshold nonsmoothness can distort coverage. In particular a tiny positive β is interpreted as a boundary effect. Equal-error, equal-variance assumptions between the two closures are not made.
+For each multistage draw, least squares starts at the revised estimate and T(a) for a = 16, 18, 20, 22 and 25, with 42 evaluations per start and the continuation rule above. `draw_search.csv` and `unpolished_draws.csv` preserve this stage. Nelder–Mead then checks each draw in log(α, αχ, B₁/c₀) with `maxiter = 600`, `xatol = 10⁻⁶` and `fatol = 10⁻¹³`. The lower SSE is retained. `simplex_audit.csv` records the comparison.
 
-The fitted-response bands are pointwise percentiles of f(t, θhat*). To calculate a prediction pivot, independently generate a new synthetic response using the generating fit and subtract f(t, θhat*). Its 2.5th and 97.5th percentiles are added to the nominal fitted response. Also give a symmetric simultaneous band across all 27 fixed points using the 95th percentile of the maximum absolute pivot error. Each synthetic prediction draw shares one time perturbation across depths at a given nominal time and uses separate vertical and Gaussian errors. The same illustrative shallow residual scale is extrapolated to the other depths without fitting their observations. The intervals use NumPy's linear quantile interpolation. Negative endpoints are possible on the additive measurement scale and do not denote negative simulated concentrations. These are approximate conditional bands with coarse tail resolution. A poor model may produce especially wide intervals, so coverage is descriptive only.
+Let S denote calibration SSE and S* its synthetic counterpart. The conditional joint region consists of parameters in the search box satisfying
 
-In a separate 99-draw sensitivity analysis, independently perturb the actual shallow times and responses uniformly within the same reading envelopes. Refit the perturbed pairs and predict at nominal times. These ranges describe digitization sensitivity alone. They have no experimental coverage interpretation.
+    S(θ) ≤ S(θ̂) + quantile₀.₉₅ [ S*(θ̂) − S*(θ̂*) ].
 
-## Assumption dependence and files
+The quantile uses the synthetic gains from refitting. Marginal refit percentiles have a different interpretation from projections of this region. Fitted-mean bands take pointwise percentiles of the refitted predictions. For prediction bands, generate an independent synthetic response at each depth and subtract the refitted prediction. Add the 2.5th and 97.5th percentiles of that difference to the nominal fitted curve. A prediction draw shares a time shift across depths at a given time and uses separate ordinate and Gaussian errors. The simultaneous half-width is the 95th percentile of the largest absolute difference across all 27 predictions. Quantiles use linear interpolation.
 
-Eight independent searches each vary one input from the base value. The alternatives are inlet fractions 10⁻⁷ and 10⁻⁵ with inactive thresholds scaled together, offsets 0.08 and 0.15 h, internal deposit porosities 0.3 and 0.7, and illustrative power mappings R = (c/c₀)^κ for κ = 0.9 and 1.1. These are stress scenarios, not calibrated physical bounds. They repeat the complete initialization and therefore include variability in the basin reached by the numerical search. Earlier local warm starts in validation/gitis use a different protocol. Scenarios are kept separate from conditional bootstrap intervals and never selected on holdout performance.
+The residual scale may already include reading error. Adding reading noise can therefore widen the bands. Serial dependence, between-run variability and the transfer of the shallow residual scale to the other depths remain uncertain. Local optima, branch switches, boundary estimates and the small number of draws per tail limit interpretation. Negative lower endpoints can occur under the additive error model. The analysis supplies conditional sensitivity estimates without demonstrated laboratory coverage.
 
-- assumptions.csv, assumption_predictions.csv and assumption_ranges.csv contain the full-data settings studies and all three depths. A zero omission index denotes a full-data fit.
-- refit_draws.csv records ordered draws, fit status, costs and bootstrap gains. draw_predictions.npz follows the same row order and has axes draw, depth and time. Its prediction_pivot array stores the nominal prediction plus the pivot. This array is undefined for the digitization-only draws and is stored there as NaN.
-- parameter_intervals.csv and response_bands.csv report the marginal percentiles and pointwise intervals. joint_uncertainty.csv and simultaneous_bands.csv give the joint SSE thresholds and simultaneous prediction bands. uncertainty_summary.json contains the actual working scales, counts, and frequencies of β at or below 10⁻⁸ for linear fits.
-- fixed_mesh.csv compares 80, 160 and 320 cells with fixed parameters. implementation_check.csv, precision_check.json and figure8_curves.csv record reference checks and plotting inputs.
+`refit_draws.csv` and `draw_predictions.npz` share row order. The array axes are draw, depth and time. `prediction_pivot` stores the nominal curve plus the prediction difference for synthetic draws and NaN for reading-only draws. `parameter_intervals.csv`, `response_bands.csv`, `joint_uncertainty.csv`, `simultaneous_bands.csv` and `uncertainty_summary.json` record the final summaries. Run `python review/plot_uncertainty.py` from the research root after completing the statistics and Alem analyses to redraw the interval figures.

@@ -1,8 +1,7 @@
 """Local doubled-grid refits for the sensitivity profiles and numerical cross-checks."""
 from study import *
 from accelerated import fast
-from scipy.optimize import least_squares, minimize, minimize_scalar
-import os
+from scipy.optimize import minimize, minimize_scalar
 
 def tests():
     """Compare high-throughput evaluator with original in each branch of use."""
@@ -26,7 +25,11 @@ def tests():
     save("speedup_benchmarks",checks)
 
 def run(ds):
-    g=(ds=="Gitis");n=320 if g else 240
+    if ds=="Gitis":
+        from gitis_profile import recalc
+        recalc(320)
+        return
+    n=240
     rows=[r for r in load(R/(ds+"_frozen_profiles.csv")) if int(r['n'])==n and float(r["cfl"])==.8]
     y=obs[ds]; reports=[]
     for row in rows:
@@ -39,12 +42,7 @@ def run(ds):
             res=pred-y
             evaluations.append((float(res@res),par,beta))
             return res
-        if g:
-            seed_chi=float(row["chi"])
-            def loss(z):return trial([*np.exp(z),v])
-            opt=least_squares(loss,np.log([seed_alpha,seed_chi]),bounds=(np.log([.1,.01]),np.log([100.,1.])),
-                              ftol=1e-8,xtol=1e-7,gtol=1e-8,max_nfev=30,diff_step=1e-3)
-        elif what=="capacity":
+        if what=="capacity":
             def loss(z):
                 a,b=10**z;r=trial([a,v],b);return r@r/len(y)
             opt=minimize(loss,np.log10([seed_alpha,seed_beta]),method='Nelder-Mead',
@@ -69,8 +67,8 @@ def run(ds):
         reports.append(dict(dataset=ds,profile=what,value=v,n=n,
                             archived_RMSE=coarse,unrefitted_fine_RMSE=np.sqrt(seed_sse/len(y)),
                             refined_RMSE=new,delta_vs_archived=new-coarse,
-                            alpha=par[0],beta=beta,chi=par[1] if g else ap.charging,
-                            cap=.02 if g else par[1],SSE=sse,trial_count=len(evaluations),
+                            alpha=par[0],beta=beta,chi=ap.charging,
+                            cap=par[1],SSE=sse,trial_count=len(evaluations),
                             optimizer_termination=opt.message,optimizer_success=opt.success,
                             fast_vs_original_max_error=discrepancy))
         print(ds,what,round(v,6),coarse,new,len(evaluations),flush=True)

@@ -1,10 +1,10 @@
 # Objective refinement, local sensitivities and the Alem comparison
 
-These calculations use the archived **one-component, constant-flow** reductions. They leave the binary experiments and held-out observations untouched. The objective is the sum of squared residuals (SSE) in the dimensionless observation ratio. RMSE equals the square root of SSE divided by the number of observations, with the division inside the square root.
+These calculations use the archived **one-component, constant-flow** reductions. The binary simulations remain unchanged. Held-out observations do not enter any optimization. The objective is the sum of squared residuals (SSE) in the dimensionless observation ratio. RMSE equals the square root of SSE divided by the number of observations, with the division inside the square root.
 
 ## Reproduce
 
-Run from the research directory containing `validation/`, `strengthening/` and `review/`. Tested on Linux with Python 3.12, NumPy 2.3.5, SciPy 1.17.0 and g++ 14.2. Rebuilding writes the CSV and JSON files here. Compilation of both kernels uses temporary directories.
+Run from the research directory containing `validation/`, `strengthening/` and `review/`. Tested on Linux with Python 3.12, NumPy 2.3.5, SciPy 1.17.0 and g++ 14.2. Rebuilding writes the CSV and JSON files here. The numerical kernels compile in temporary directories.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -13,44 +13,57 @@ python3 -B review/profiles/refit.py
 python3 -B review/profiles/alem_uncertainty.py
 python3 -B review/profiles/reading_bounds.py
 python3 -B review/profiles/summarize.py
+python3 -B review/profiles/verify_profiles.py
 ```
 
-Running only the last command recreates the summaries from the saved output. For a single closure, pass `linear` or `multistage` to `alem_uncertainty.py`.
+The first two commands after the thread settings automatically call `gitis_profile.py`, `polish.py` and `high.py` on 160 and 320 cells, respectively. Run them in that order because the finer-grid search uses the coarser results. Running only `summarize.py` recreates the summaries from the saved output. The final command checks both sets of corrected Gitis profile scores, the central-difference stencils and spectra against the files in this archive. For a single closure, pass `linear` or `multistage` to `alem_uncertainty.py`.
 
 ## What is held fixed
 
-- Gitis et al. [doi:10.1016/j.cej.2010.07.044](https://doi.org/10.1016/j.cej.2010.07.044). Use the nine archived shallow observations at 0.82 m in `validation/gitis/figure6_experimental_points.csv` under the proportional mapping, 0.1 h offset and assumed inlet volume fraction 10⁻⁶. The reference point comes from `validation/gitis/fit_gitis_results.json`.
+- Gitis et al. [doi:10.1016/j.cej.2010.07.044](https://doi.org/10.1016/j.cej.2010.07.044). Use the nine archived shallow observations at 0.82 m in `validation/gitis/figure6_experimental_points.csv` under the proportional mapping, 0.1 h offset and assumed inlet volume fraction 10⁻⁶. The updated reference point is the multistage base row of `review/statistics/results/assumptions.csv`. For reproducible finite differences the same numerical vector is recorded explicitly as `gpar` in `study.py`. The original fit under `validation/gitis/` is retained for history.
 - Alem et al. [doi:10.1007/s11242-014-0402-8](https://doi.org/10.1007/s11242-014-0402-8). Use the 26 constant-flow concentration ratios in `validation/alem/data_breakthrough.csv` and fitted pairs in `validation/alem/results/fit_results.json`. Prediction indices in the CSV files follow input row order after filtering. The calibration schedule uses concentration observation times only. A run that also steps to hydraulic observation times can differ slightly.
 - Multistage derivative coordinates are (α, χ, B₁/c₀) for Gitis and (α, capacity) for Alem with β fixed at 10⁻⁷. The Alem **statistical** pairs below vary (α, β) with the multistage capacity fixed at 0.02. Here α and β denote the static attachment and detachment coefficients. All dynamic coefficients are zero.
 
 ## Mesh, finite step and parameter coordinates
 
-`study.py` replays the archived scalar solver. With the original parameter vector held fixed, it perturbs each positive parameter by multiplying by exp(±h). Five successive halvings start at h = 0.02 and end at 0.000625, giving six tested values including both endpoints. The log-coordinate Jacobian contains centered prediction differences divided by 2h and the observed root-mean-square ratio. Dividing column j by parameter j gives a coordinate rescaling of the same stencil. The reported objective gradient uses centered differences of the unscaled SSE itself. It can change rapidly as switches and adaptive step schedules change.
+`study.py` replays the archived scalar solver. With the fitted parameter vector held fixed, it perturbs each positive parameter by multiplying by exp(±h). Five successive halvings start at h = 0.02 and end at 0.000625, giving six tested values including both endpoints. The log-coordinate Jacobian contains centered prediction differences divided by 2h and the observed root-mean-square ratio. Dividing column j by parameter j gives a coordinate rescaling of the same stencil. The reported objective gradient uses centered differences of the unscaled SSE itself. It can change rapidly as switches and adaptive step schedules change.
 
 | Series | Cells | CFL | RMSE at saved fit | Smallest singular value in log coordinates | SSE gradient norm |
 |---|---:|---:|---:|---:|---:|
-| Gitis | 160 | 0.8 | 0.006710 | 0.0001822 | 0.00000800 |
-| Gitis | 320 | 0.8 | 0.007267 | 0.0000704 | 0.007180 |
-| Gitis | 640 | 0.8 | 0.007398 | 0.0000320 | 0.010099 |
-| Gitis | 320 | 0.4 | 0.007656 | 0.0000715 | 0.011572 |
+| Gitis | 160 | 0.8 | 0.006406 | 0.0006999 | 0.00000260 |
+| Gitis | 320 | 0.8 | 0.006829 | 0.388785 | 0.005662 |
+| Gitis | 640 | 0.8 | 0.006949 | 0.929731 | 0.005402 |
+| Gitis | 320 | 0.4 | 0.007064 | 0.839508 | 0.014592 |
 | Alem | 120 | 0.8 | 0.090560 | 0.03276 | 0.013300 |
 | Alem | 240 | 0.8 | 0.091086 | 0.03859 | 0.412001 |
 | Alem | 480 | 0.8 | 0.091332 | 0.05133 | 0.357937 |
 | Alem | 240 | 0.4 | 0.090963 | 0.03907 | 0.092614 |
 
-The table uses h = 0.000625. Gitis's second singular value lies between 0.9500 and 0.9528 at CFL 0.8, whereas its smallest decreases across the meshes. At 480 cells the Alem log-α derivative of SSE changes from +0.0142 at h = 0.0025 to −0.2523 at h = 0.000625. Rescaling the finest-grid columns to original units changes the smallest-to-largest singular value ratio from 4.16 × 10⁻⁶ to 1.24 × 10⁻⁸ for Gitis and from 0.00646 to 0.00149 for Alem. These finite-step diagnostics are preliminary. The experiments do not establish derivative convergence or structural rank. Small changes to the prediction objective can coexist with large changes to the derivatives.
+The table uses h = 0.000625. For Gitis at CFL 0.8 the smallest singular value changes by more than three orders of magnitude between 160 and 640 cells. On 320 cells it increases from 0.3888 to 0.8395 when the CFL limit is halved. At 480 cells the Alem log-α derivative of SSE changes from +0.0142 at h = 0.0025 to −0.2523 at h = 0.000625. Rescaling the finest-grid columns to original units changes the smallest-to-largest singular value ratio from 0.08661 to 0.0005536 for Gitis and from 0.00646 to 0.00149 for Alem. These finite-step diagnostics are preliminary. The experiments do not establish derivative convergence or structural rank. Small changes to the prediction objective can coexist with large changes to the derivatives.
 
 Files ending in `_stencils.csv` contain individual predictions and objectives. The `_SSE_gradients.csv` and `_singular_values.csv` files give step and mesh comparisons. Relative changes use the current norm as denominator. A low gradient norm near a fitted minimum can inflate relative changes. The time-step limit also depends on the source, so doubling cell count need not double the number of steps.
 
 ## Discrete objective profiles
 
-For each archived profile point in `strengthening/identifiability/`, `study.py` keeps the nuisance parameters fixed when changing cell count and CFL. In `_frozen_profiles.csv`, `absolute_delta_RMSE` is a signed difference in RMSE units and `relative_drift` is the signed fractional change in SSE. `refit.py` then locally refits each point on the doubled mesh at CFL 0.8, keeping the best evaluated candidate including the archived seed. See `_refitted_profiles.csv` and `profile_summary.csv`.
+The Gitis profiles use the corrected base estimate. The two Alem profiles use the existing points under `strengthening/identifiability/`. At each profile point, `study.py` holds the nuisance parameters fixed while changing cell count and CFL. In `_frozen_profiles.csv`, `absolute_delta_RMSE` is a signed difference in RMSE units and `relative_drift` is the signed fractional change in SSE. The script `refit.py` reoptimizes at twice the cell count and CFL 0.8. The `archived_RMSE` field for Gitis refers to the corrected 160-cell profile. See `_refitted_profiles.csv` and `profile_summary.csv`.
 
-- Seven Gitis threshold ratios were fixed in turn. Bounded least squares in ln(α, χ) allowed α from 0.1 to 100 and χ from 0.01 to 1. The sampled minimum stayed at B₁/c₀ = 80.5335, with refitted RMSE 0.006895 at 320 cells. Halving or doubling this ratio gave 0.034955 or 0.041853.
+### Gitis threshold search
+
+For each fixed ratio, `gitis_profile.py` first estimates the remaining two parameters in natural logarithms, using bounded least squares with α in [0.1,100] and χ in [0.01,1]. At 160 cells we start at the corrected fitted pair, (8,0.45), and (a,3.4/a) for a in {12,16,22,30}. At 320 cells we add the lowest-SSE 160-cell least-squares candidate from the first stage. SciPy uses the two-point Jacobian, its default difference step, ftol = gtol = 10⁻¹⁰, xtol = 10⁻⁹ and at most 80 function evaluations excluding finite-difference calls per start. All 91 searches appear in `Gitis_start_log_*.csv`. The evaluation limit was reached in 16 of 42 starts on 160 cells and 27 of 49 on 320 cells. All 32 subsequent derivative-free searches reported successful termination. We keep the best evaluated point across all starts as a seed, including the original points and stencil evaluations. These intermediate results are in the two `_precheck.csv` tables.
+
+The derivative-free checks in `polish.py` work in (ln α, ln q) with q = αχ to follow changes in charging rate. At 160 cells, a 144-pair screen combines α in {6,8,10,12,15,18,21,25,30,36,45,55,70,80,95,100} with q in {2.8,3,3.2,3.4,3.5,3.6,3.8,4,4.2}. Two Nelder–Mead searches follow, starting from the least-squares candidate and the best grid pair. At 320 cells the second start uses the first-pass 160-cell pair saved in `Gitis_intermediate_160.csv`. The initial simplex changes ln α by +0.024 (−0.024 if α ≥ 96) or ln q by +0.004. Search bounds in α and χ remain the same. The solver limits each search to 250 iterations, with xatol = 10⁻⁶ and fatol = 10⁻¹². The two `Gitis_polish_*.csv` tables include the starting and selected pairs. Results of these two searches are in the `Gitis_intermediate_*.csv` tables.
+
+For the two largest threshold ratios, `high.py` adds a third Nelder–Mead search on each mesh. Higher attachment rates were competitive in the first pass. The new starts come from a denser grid with α increments of 2.5 and q increments of 0.05. At 1.5 times the calibrated threshold, α runs from 35 to 75 and q from 3.25 to 3.75 (187 pairs). At twice the calibrated threshold, α runs from 55 to 100 and q from 3.70 to 4.75 (418 pairs). The 320-cell screen also includes the final 160-cell pair. The starts and results are in the two `Gitis_high_*.csv` files. At every threshold we retain the smallest evaluated SSE. Local searches and finite screens cannot establish a global optimum.
+
+The constant-flux kernel `shallow.cpp` truncates the upwind update after the two cells used for shallow interpolation. The threshold update integrates the charging fraction of each dose first and applies any remainder at the full rate. Aging is inactive. We independently rescore each retained pair with the original full-column scalar solver and compare all nine predictions. The results are in `Gitis_B1_profile.csv` and `Gitis_refitted_profiles.csv`. The profile search never uses the deeper observations. The script also reruns fixed-parameter tests for inactive thresholds, inlet rescaling and unrefitted transfer to the other run in the source article. See `Gitis_inactive_thresholds.csv`, `Gitis_concentration_scale.csv` and `Gitis_figure7_transfer.csv`.
+
+### Profile comparisons
+
+- Seven Gitis threshold ratios were fixed in turn at 0.5, 0.7, 0.85, 1, 1.2, 1.5 and 2 times the corrected estimate of 75.06646. On 160 cells the RMSE was 0.006406 at this estimate, 0.035560 at half and 0.036493 at double. The corresponding values after refitting on 320 cells were 0.006667, 0.035976 and 0.037304. The nominal ratio gave the lowest RMSE among the seven levels on both grids. At the doubled ratio on 320 cells, α reached its upper bound of 100 (100.00000000000004 after exponentiating the logarithmic bound). The last score depends on the search bounds. The largest absolute change after refitting on the doubled grid was 0.001006.
 - Five Alem capacities (0.01 to 0.04) were each held fixed for a bounded Nelder–Mead search in log₁₀(α, β) on [−3, 0.5] × [−7, 0.3]. Refitted RMSE spanned 0.090607–0.092257 at 240 cells while α times capacity spanned 0.003307–0.003417. At each of six fixed detachment values a bounded scalar search used the same α range in natural logs and capacity 0.02. For β = 0 and 10⁻⁷ the refitted RMSE gap was about 6.23 × 10⁻⁷, much smaller than either change from 120 to 240 cells (about 4.93 × 10⁻⁴).
-- Maximum absolute frozen RMSE shifts from the initial to the finest mesh were 0.002108 (Gitis threshold), 0.000921 (Alem capacity) and 0.002197 (Alem detachment). These are tested mesh shifts only. The optimization runs were local and the profile levels discrete.
+- Maximum absolute frozen RMSE shifts from the initial to the finest mesh were 0.003310 (Gitis threshold), 0.000921 (Alem capacity) and 0.002197 (Alem detachment). For Gitis the largest fractional SSE change was 58.88% at 1.5 times the nominal threshold. These are tested mesh shifts only. The optimizations use discrete profile levels and local searches.
 
-`accelerated.py` and `static.cpp` evaluate only the special fixed unit-flux problem with static coefficients. They skip pressure work that has no feedback, reuse exponential factors and call the original source update near switches. Nine checks in `speedup_benchmarks.csv`, every selected doubled-mesh refit and the first three selected refits of each statistical phase per law agreed with the original scalar kernel at the reported points (maximum absolute discrepancy 0 in this run).
+`accelerated.py` and `static.cpp` evaluate only the special fixed unit-flux problem with static coefficients. They skip pressure work that has no feedback, reuse exponential factors and call the original source update near switches. Nine checks in `speedup_benchmarks.csv`, every selected doubled-mesh refit and the first three selected refits of each statistical phase per law agreed with the original scalar kernel at the reported points (maximum discrepancy below 10⁻⁹).
 
 ## Alem conditional uncertainty
 

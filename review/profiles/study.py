@@ -4,7 +4,7 @@ Run as python review/profiles/study.py from the research archive.
 import sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import json, csv, tempfile, shutil, hashlib, time
+import json, csv, tempfile, shutil, time
 import numpy as np
 from dataclasses import replace
 R = Path(__file__).resolve().parent
@@ -38,10 +38,12 @@ obs = {"Gitis":np.array([float(r["concentration_ratio"]) for r in gdata]),
 gx = 10/1.62*(np.array([float(r["time_h"]) for r in gdata])+.1)
 ax = np.array([float(r["pore_volumes"]) for r in adata])
 afit = json.loads((V/"alem/results/fit_results.json").read_text())
-gfit = json.loads((V/"gitis/fit_gitis_results.json").read_text())
 ap = vs.Params(**afit["fits"]["multistage"]["parameters"])
 al = vs.Params(**afit["fits"]["linear"]["parameters"])
-gpar = np.exp(gfit["fitted_theta_log"])
+gpar = np.array([19.061450128382834, 0.17936316860566193, 75.06646497685956])  # corrected base fit
+# Pin the reported screening vector so optional reruns of the calibration
+# on a different platform do not alter the finite-difference stencil.
+
 apar = np.array([ap.alpha_s, ap.cap])
 parameters = {"Alem": apar, "Gitis":gpar}
 anames = ("alpha","capacity")
@@ -62,7 +64,7 @@ def calc(dataset,n,par,cfl=.8,beta=ap.beta_s,full=False):
     return (pred,res) if full else pred
 
 
-def diagnostic(dataset):
+def diagnostic(dataset,only_profiles=False):
     g=dataset=="Gitis"
     y=obs[dataset]
     p=parameters[dataset]
@@ -70,7 +72,7 @@ def diagnostic(dataset):
     prof=[]
     for name,fn in ([("B1_over_c0","gitis_B1_profile")] if g else
                     [("capacity","alem_capacity_profile"),("beta_s","alem_beta_profile")]):
-        for row in load(I/(fn+".csv")):
+        for row in load((R/"Gitis_B1_profile.csv") if g else I/(fn+".csv")):
             par=([float(row[k]) for k in ("alpha_s","chi","B1_over_c0")] if g else
                  [float(row["alpha_s"]), float(row.get("capacity",ap.cap))])
             prof.append((name, float(row[name]), par, float(row["beta_s"]) if not g else 0., float(row["SSE"])))
@@ -91,6 +93,9 @@ def diagnostic(dataset):
                             absolute_delta_RMSE=np.sqrt(s/len(y))-np.sqrt(original/len(y)),
                             steps=int(run['steps'][-1]),max_balance_error=max(run['max_balance_error']),
                             max_B=run['B_profile'].max(),cap_events=int(run['cap_events'][-1])))
+        if only_profiles:
+            save(dataset+'_frozen_profiles',obj)
+            continue
         prev=None
         for h in [.02,.01,.005,.0025,.00125,.000625]:
             J=[];grad=[]
@@ -132,4 +137,9 @@ def diagnostic(dataset):
 
 if __name__ == "__main__":
     for dataset in (sys.argv[1:] or ["Gitis","Alem"]):
+        if dataset=="Gitis":
+            from gitis_profile import inactive,transfer,recalc
+            transfer()
+            inactive()
+            recalc(160)
         diagnostic(dataset)

@@ -1,4 +1,8 @@
-"""Create the uncertainty plots for Supplements S3 and S4, without regenerating fits."""
+"""Plot conditional intervals from existing refits.
+
+Gitis_bands is Supplement Figure S1 (Section S3).
+Alem_bands is Supplement Figure S2 (Section S4).
+"""
 from pathlib import Path
 import numpy as np
 import csv
@@ -20,7 +24,9 @@ def plot(ax,data,keys,title,xc,yc):
 def save(fig,name):
  h=[Line2D([],[],marker='o',mec='white',color=obs,lw=0,label='Observation'), Line2D([],[],color=line,label='Fitted ratio'),Patch(color=mean,label='Fitted mean, 95%'),Patch(color=pred,label='Prediction, 95%')]
  fig.legend(handles=h,ncol=4,loc='lower center',frameon=False,fontsize=8.3,handlelength=1.4,columnspacing=1.5)
- for ext in ('png','pdf'):fig.savefig(root/(name+'.'+ext),dpi=300,bbox_inches='tight',pad_inches=.04)
+ for ext in ('png','pdf'):
+  metadata={'CreationDate':None, 'ModDate':None} if ext=='pdf' else None
+  fig.savefig(root/(name+'.'+ext),dpi=300,bbox_inches='tight',pad_inches=.04,metadata=metadata)
  plt.close(fig)
 fig,axs=plt.subplots(2,3,figsize=(8.0,4.4),sharey='row',sharex=True)
 fig.subplots_adjust(top=.92,bottom=.19,wspace=.15,hspace=.39,left=.08,right=.99)

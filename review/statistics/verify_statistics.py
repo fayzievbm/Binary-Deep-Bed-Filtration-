@@ -50,3 +50,49 @@ for k in ['multistage','linear']:
             close([r['prediction_hi'] for r in band],np.quantile(piv[take],.975,axis=0).ravel())
             close(np.quantile(abs(piv[take].reshape(count,-1)-base).max(axis=1),.95),joint['max_error_p95'])
 print('Verified 18 omitted-response fits, 18 full-data scenario fits, 596 refits and all parameter and pointwise prediction quantiles.')
+
+# Version 1.2.0 multistart, validation and simplex checks
+entries = rows('fit_search.csv')
+assert len({r['seed_number'] for r in entries if r['case']=='base'}) == 23
+scenarios = [r for r in rows('assumptions.csv') if r['closure']=='multistage']
+for r in scenarios:
+    trials = [t for t in entries if t['case']==r['scenario']]
+    assert len({t['seed_number'] for t in trials})==(23 if r['scenario']=='base' else 17)
+    assert 9*float(r['train_rmse'])**2 <= min(float(v['end_sse']) for v in trials)+1e-12
+folds = rows('fold_check.csv')
+assert len(folds)==9 and all(float(r['gain'])>0 for r in folds)
+omitted = [r for r in rows('loo.csv') if r['closure']=='multistage']
+pred = np.array([float(t['prediction']) for t in rows('assumption_predictions.csv') if t['scenario']=='base' and t['closure']=='multistage'][:9])
+for i,(r,t) in enumerate(zip(folds,omitted),1):
+    assert i==int(r['fold'])==int(t['index_omitted'])
+    close(r['full_parameter_SSE'],np.sum(np.delete((pred-Y[:9])**2,i-1)))
+    close(r['refitted_SSE'],8*float(t['train_rmse'])**2)
+    close(r['gain'],float(r['full_parameter_SSE'])-float(r['refitted_SSE']))
+    starts=[h for h in entries+rows('extra_starts.csv') if h['case']=='omit_'+str(i)]
+    assert float(r['refitted_SSE']) <= min(float(s['end_sse']) for s in starts)+1e-12
+    # Drop seed 1 (the full fit) and every continuation of that seed.
+    # Seed 2 is the previous eight-response estimate for this particular fold.
+    keep=[s for s in rows('fit_search.csv') if s['case']=='omit_'+str(i) and int(s['seed_number'])!=1]
+    keep.extend(s for s in rows('extra_starts.csv') if s['case']=='omit_'+str(i))
+    independent=[float(s['end_sse']) for s in keep]
+    if i==3:
+        for j,d in enumerate(rows('omission_3_simplex.csv')):
+            if j>=2 or any(np.allclose([float(s[k]) for k in ('alpha','chi','B1_over_c0')],
+                                    [float(d[k]) for k in ('seed_alpha','seed_chi','seed_ratio')],
+                                    rtol=1e-12,atol=1e-14) for s in keep):
+                independent.append(float(d['SSE']))
+    # The independent best training score matches the selected one to solver tolerance.
+    assert abs(min(independent)-float(r['refitted_SSE']))<=1e-12
+aud = rows('simplex_audit.csv')
+assert len(aud)==298
+for a,z in zip(aud,data[::2]):
+    assert a['mode']==z['mode'] and a['replicate']==z['replicate']
+    assert a['simplex_stop']=='True'
+    close(a['after'],z['refit_SSE'])
+    assert float(a['after']) <= min(float(a['before']),float(z['initial_SSE']))+1e-12
+mesh = rows('independent_mesh_audit.csv')
+assert len(mesh)==8 and max(float(r['max_disagreement']) for r in mesh)<1e-11
+for n in ('80','160','320','640'):
+    q = {r['version']:float(r['calibration']) for r in mesh if r['cells']==n}
+    assert q['1.2.0']<q['1.1.0']
+print('Verified 23 calibration starts, 8 alternatives, 9 training-error inequalities, 298 simplex checks and 4 original-solver comparisons.')

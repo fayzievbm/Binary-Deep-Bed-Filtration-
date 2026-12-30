@@ -4,7 +4,9 @@ message: Please cite this version of the research software and numerical results
 type: software
 title: Binary Deep-Bed Filtration with Multistage Deposition Kinetics under Constant Pressure Drop or Constant Darcy
   Flux — Research Software and Numerical Results
-version: 1.1.0
+version: 1.2.0
+doi: 10.5281/zenodo.25794278
+date-released: 2026-12-30
 authors:
 - given-names: Jamol
   family-names: Makhmudov
@@ -42,7 +44,7 @@ authors:
 repository-code: https://github.com/fayzievbm/Binary-Deep-Bed-Filtration-
 license: MIT
 abstract: Python and C++ implementations of a binary suspension filtration model under constant pressure drop or
-  constant Darcy flux. This version includes 216 full-duration refinement runs, time histories, final fields, threshold
+  constant Darcy flux. This version includes corrected Gitis multistart fits, 216 full-duration refinement runs, time histories, final fields, threshold
   analyses, uncertainty estimates, sensitivity checks and figure scripts. The comparisons use published single-component
   observations from Gitis et al. and Alem et al. The MIT License applies to the original software and its documentation.
   Third-party materials retain their existing rights.

@@ -36,19 +36,19 @@ def init(lib):
     K.restype=ctypes.c_int
 def compile_kernel(tmp):
     lib=Path(tmp)/'fixed_flux.so'
-    subprocess.run(['g++','-O3','-std=c++17','-march=native','-ffp-contract=off',
+    subprocess.run(['g++','-O3','-std=c++17','-march=native','-mprefer-vector-width=512','-ffp-contract=off',
                     '-fopenmp-simd','-fPIC','-shared',str(HERE/'fixed_flux.cpp'),'-o',str(lib)],check=True)
     init(lib)
     return lib
-def predict(z,n=160,x=X,c0=1e-6,offset=.1,eps=.5,power=1.):
+def predict(z,n=160,x=X,c0=1e-6,offset=.1,eps=.5,power=1.,short=False):
     sx=np.ascontiguousarray(10./1.62*(x+offset))
     assert sx[0]>0 and np.diff(sx).min()>0
-    out=np.empty((3,len(x)))
+    out=np.zeros((3,len(x)))
     if len(z)==3:
         al,chi,r=np.exp(z);be=0.
     else:
         al,be=z;chi=.5;r=1.
-    status=K(n,len(x),sx,c0,eps,al,be,chi,r,int(len(z)==3),out)
+    status=K(n,len(x),sx,c0,eps,al,be,chi,r,(2 if short else 1) if len(z)==3 else 0,out)
     if status:raise ArithmeticError(status)
     return np.maximum(out,0.)**power
 def bounds(kind):
@@ -223,7 +223,8 @@ def curve():
     row=next(r for r in src if r['closure']=='linear' and r['scenario']=='base')
     z=[float(row['alpha']),float(row['beta'])]
     corrected=predict(z,x=tx).ravel()
-    for r,p in zip(old,corrected): r['linear_ratio']=float(p)
+    m=predict(np.log([float(src[0][v]) for v in ['alpha','chi','B1_over_c0']]),x=tx).ravel()
+    for r,p,q in zip(old,corrected,m): r.update(linear_ratio=float(p),multistage_ratio=float(q))
     csvout('figure8_curves.csv',old)
 def check(tmp):
     """Compare against an isolated build of the supplied scalar solver."""
@@ -238,7 +239,8 @@ def check(tmp):
     old=hist['linear_baseline'];al=old['alpha_s'];be=old['beta_s']
     l=[float(newrows[1][q]) for q in ['alpha','beta']]
     m=np.array(hist['fitted_theta_log'])
-    cases=[('multistage_archived',m),('linear_zero',[al,0.]),('linear_finite',[al,.01]),
+    newm=np.log([float(newrows[0][q]) for q in ['alpha','chi','B1_over_c0']])
+    cases=[('multistage_revised',newm),('multistage_archived',m),('linear_zero',[al,0.]),('linear_finite',[al,.01]),
            ('linear_archived',[al,be]),('linear_revised',l),('linear_revised_zero',[l[0],0])]
     table=[];stored={}
     for label,z in cases:
@@ -252,7 +254,7 @@ def check(tmp):
         ref=module.simulate(model,sample=10./1.62*(X+.1),sample_axis='time',
                  cin=1e-6,depths=np.array([.82,1.02,1.62])/1.62,n=160)['c_normalized']
         err=float(abs(ref.T-trace).max())
-        if label in ['multistage_archived','linear_zero','linear_finite','linear_revised_zero']:
+        if label in ['multistage_archived','multistage_revised','linear_zero','linear_finite','linear_revised_zero']:
             assert err<1.e-9,(label,err)
         table.append(dict(case=label,**p,max_prediction_difference=err,
             original_calibration_RMSE=rmse(ref[:,0]-Y),stable_calibration_RMSE=rmse(trace[0]-Y),
@@ -266,16 +268,16 @@ def check(tmp):
          kernel_sha256=hashlib.sha256((VAL/'validation_kernel.cpp').read_bytes()).hexdigest(),
          digits_sha256=hashlib.sha256((DATA/'figure6_experimental_points.csv').read_bytes()).hexdigest()))
     mesh=[]
-    for kind,z in zip(KINDS,[m,l]):
+    for kind,z in zip(KINDS,[newm,l]):
         base=predict(z)
-        for n in [80,160,320]:
+        for n in [80,160,320,640]:
             cur=predict(z,n=n)
             mesh.append(dict(closure=kind,n=n,calibration_RMSE=rmse(cur[0]-Y),holdout_RMSE=rmse(cur[1:]-y[1:]),
                    max_change_from_160=float(abs(cur-base).max())))
     csvout('fixed_mesh.csv',mesh)
     curve()
 def finish(pool):
-    """Collect all draws, redo any unfinished optimization from its recorded seed and report envelopes."""
+    """Aggregate the current draw-level estimates. The separate simplex stage finalizes all fits."""
     src=list(csv.DictReader((OUT/'assumptions.csv').open()))
     base={}
     for k in KINDS:
@@ -286,19 +288,15 @@ def finish(pool):
     rows=list(csv.DictReader((OUT/'refit_draws.csv').open()))
     assert len(rows)==2*(B+D)
     dat=np.load(OUT/'draw_predictions.npz')
-    data=[];pending=[]
+    data=[]
     means=dat['model_response'];piv=dat['prediction_pivot']
     for j,r in enumerate(rows):
         r['replicate']=int(r['replicate']);r['nfev']=int(r['nfev']);r['success']=r['success']=='True'
         for q in ['alpha','beta','chi','B1_over_c0','initial_SSE','refit_SSE','gain']:
             if r[q]!='':r[q]=float(r[q])
-        if not r['success']:
-            k=r['closure'];pending.append((j,(k,r['replicate'],r['mode'],base[k]['z'],base[k]['pred'],base[k]['sigma'])))
         data.append((r,means[j],piv[j]))
-    for (j,task),v in zip(pending,pool.map(one_refit,[job for j,job in pending])):
-        data[j]=v
     summaries(data,base)
-    assert all(r['success'] for r,m,p in data)
+    assert all(r['refit_SSE']<=r['initial_SSE']+1e-12 for r,m,p in data)
     joint=[];sim=[];influence=[]
     for k in KINDS:
         samples=[(r,m,p) for r,m,p in data if r['mode']=='bootstrap' and r['closure']==k]
@@ -307,7 +305,7 @@ def finish(pool):
         maxerr=np.max(abs(pred-mean),axis=(1,2))
         delta=qtile(maxerr,.95)
         joint.append(dict(closure=k,SSE=s,gain_p95=gain95,local_joint_SSE_limit=s+gain95,
-                    max_error_p95=delta,initial_stops_at_limit=sum(r['nfev']>180 for r,m,p in samples),
+                    max_error_p95=delta,unfinished_stops=sum(not r['success'] for r,m,p in samples),
                     coverage_spatial_symbols=int((abs(y[1:]-mean[1:])<=delta).sum())))
         for i,item in enumerate(DATA_ROWS):
             v=mean.ravel()[i]
@@ -330,4 +328,8 @@ def finish(pool):
             out.append(dict(closure=k,point=item['point_id'],observed=item['concentration_ratio'],
                    smallest=lo['prediction'],low_case=lo['scenario'],largest=hi['prediction'],high_case=hi['scenario']))
     csvout('assumption_ranges.csv',out)
-if __name__=='__main__':run_stage(sys.argv[1] if len(sys.argv)>1 else 'all')
+if __name__=='__main__':
+    if len(sys.argv)>1:
+        raise SystemExit('Use reproduce.py for the complete correction or multistart.py cv for the initial fits.')
+    from reproduce import run
+    run()

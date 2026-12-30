@@ -195,8 +195,9 @@ def gitis():
     points = rows(data / "figure6_experimental_points.csv")
     assert len(points) == 27 and len(curves) == len(original) == 900
     for old, new in zip(original, curves):
-        for key in ("published_time_h", "depth_m", "multistage_ratio"):
+        for key in ("published_time_h", "depth_m"):
             assert old[key] == new[key]
+    assert any(r["multistage_ratio"] != o["multistage_ratio"] for r, o in zip(curves, original))
     assert any(r["linear_ratio"] != o["linear_ratio"] for r, o in zip(curves, original))
     fig, axes = plt.subplots(1, 3, figsize=(9, 3.6), sharey=True)
     fig.subplots_adjust(left=.088, right=.985, top=.81, bottom=.285, wspace=.17)
@@ -207,7 +208,7 @@ def gitis():
         t = [float(r["published_time_h"]) for r in c]
         assert np.all(np.diff(t) > 0.)
         for key, color, style, name in [("linear_ratio", BLUE, "--", "Linear refit"),
-                                         ("multistage_ratio", ORANGE, "-", "Multistage")]:
+                                         ("multistage_ratio", ORANGE, "-", "Multistage refit")]:
             ax.plot(t, [float(r[key]) for r in c], color=color, ls=style, label=name)
         ax.errorbar([float(r["time_h"]) for r in d],
                     [float(r["concentration_ratio"]) for r in d],
@@ -228,8 +229,8 @@ def gitis():
 
 
 def sensitivity():
-    s = rows(IDENT / "sensitivity_singular_values.csv")
-    record = read_json(IDENT / "identifiability_results.json")
+    profile_dir = HERE.parent / "profiles"
+    spectrum = {data: rows(profile_dir / (data + "_singular_values.csv")) for data in ("Gitis", "Alem")}
     fig, axes = plt.subplots(2, 2, figsize=(9, 6.7))
     fig.subplots_adjust(left=.109, right=.977, top=.924, bottom=.097,
                         hspace=.52, wspace=.37)
@@ -240,12 +241,11 @@ def sensitivity():
         (.02, "o", BLUE, -.20), (.01, "s", ORANGE, 0.), (.005, "^", "#357052", .20)
     ]:
         vals = []
-        for dataset, count in [("Gitis log", 3), ("Alem alpha/cap log", 2)]:
-            group = [r for r in s if r["dataset"] == dataset and float(r["step"]) == step]
-            group.sort(key=lambda r: int(r["singular_index"]))
-            assert len(group) == count
-            y = [float(r["relative_singular_value"]) for r in group]
-            np.testing.assert_allclose(y, [float(r["singular_value"]) / float(group[0]["singular_value"]) for r in group])
+        for dataset, n, count in [("Gitis", 160, 3), ("Alem", 120, 2)]:
+            row, = [r for r in spectrum[dataset] if int(r["n"]) == n and float(r["cfl"]) == .8
+                    and r["coordinates"] == "natural_log" and float(r["step"]) == step]
+            y = [float(row[f"sigma{k+1}"]) / float(row["sigma1"]) for k in range(count)]
+            np.testing.assert_allclose(y[-1], float(row["smallest_over_largest"]))
             vals.extend(y)
         ax.scatter(np.arange(5)+offset, vals, color=color, marker=marker, s=30,
                    zorder=3, label=str(step))
@@ -262,18 +262,21 @@ def sensitivity():
               title="Step", title_fontsize=10, fontsize=10, labelspacing=.25,
               borderaxespad=.3)
     for ax, file, key, color, marker in [
-        (axes[0,1], "gitis_B1_profile.csv", "B1_over_c0", BLUE, "o"),
+        (axes[0,1], "Gitis_B1_profile.csv", "B1_over_c0", BLUE, "o"),
         (axes[1,0], "alem_capacity_profile.csv", "capacity", ORANGE, "s"),
         (axes[1,1], "alem_beta_profile.csv", "beta_s", "#567737", "o")
     ]:
-        data = rows(IDENT / file)
+        data = rows((profile_dir if file.startswith("Gitis") else IDENT) / file)
+        if file.startswith("Gitis"):
+            anchor, = [float(r[key]) for r in data if float(r["B1_over_c0_factor"]) == 1]
+            assert len(data) == 7
         ax.plot([float(r[key]) for r in data], [float(r["RMSE"]) for r in data],
                 marker=marker, color=color)
         ax.set_ylabel("Calibration RMSE")
         ax.grid(axis="y")
         ax.margins(y=.10, x=.07)
     ax = axes[0,1]
-    ax.axvline(np.exp(record["gitis"]["saved_theta_log"][2]), color=".45", ls=":", lw=1.25, zorder=1)
+    ax.axvline(anchor, color=".45", ls=":", lw=1.25, zorder=1)
     ax.set(title="(b) Gitis threshold profile", xlabel=r"Fixed charging threshold $B_1/c_0$")
     ax = axes[1,0]
     ax.set(xscale="log", xlabel=r"Fixed capacity $B_{\mathrm{cap}}$",
